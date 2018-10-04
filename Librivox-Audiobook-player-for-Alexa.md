@@ -7,18 +7,18 @@ This skill, let's call it 'Free Books', should at a minimum strive to provide fe
 # Design Considerations
 Some of the core functions of this skill would be to:
 * Search for a book
- * By name
- * By author
- * By genre
- * By recency
+  * By name
+  * By author
+  * By genre
+  * By recency
 * Page through search results
 * Play a book
- * Play
- * Pause
- * Resume
- * Stop
+  * Play
+  * Pause
+  * Resume
+  * Stop
 * Manage user state
- * Persist information like book, chapter, current offset inside a chapter to support pause and resume.
+  * Persist information like book, chapter, current offset inside a chapter to support pause and resume.
  * Support resume playing in a new session (Alexa 'Launch FreeBooks', 'Continue playing')
 
 ## Books Search
