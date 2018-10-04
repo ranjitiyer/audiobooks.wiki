@@ -142,7 +142,6 @@ response=s3.Bucket(self.BUCKET).upload_file('books.json', self.KEY)
 
 An example book in S3 looks like this
 
-````json
 We finally persist all books in S3 where a book JSON looks like this https://gist.github.com/ranjitiyer/c1054835adf15cf5e05ae3d20c02c70b
 
 ````json
