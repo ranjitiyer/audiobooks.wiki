@@ -88,7 +88,7 @@ In general, I felt that a lack of adequate documentation, no published latency S
 
 ### Implementation
 
-The script is implemented in Python.
+The script is implemented in Python. It starts with a collection of books from Librivox, and calls archive APIs to get section mp3 information. It normalizes some keys to make them easier to query with SQL over JSON
 
 Get book meta-data from Librivox
 
@@ -129,23 +129,7 @@ def get_sections(ia_id):
 	url="http://archive.org/metadata/{}/files".format(ia_id)
 	response=requests.get(url)
 ````
-
-Books have the following JSON structure
-
-````python
-book_json = {
-	'id': int(book.id),
-	'title': str(book.title.text),
-	'description': TAG_RE.sub('', str(book.description.text)),
-	'num_sections': int(book.num_sections),
-	'sections': sections,
-	'authors': authors,
-	'genres': genres,
-	'totaltime': str(book.totaltime)
-}
-````
-
-We finally persist all books in S3
+We then persist the book in S3
 
 ````python
 BUCKET='librivox-audiobooks-db'
@@ -156,7 +140,41 @@ s3=boto3.resource('s3',aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
 response=s3.Bucket(self.BUCKET).upload_file('books.json', self.KEY)
 ````
 
-This allows us to query books in S3 using SQL. In the example below, we obtain a random book to play (to possibly support 'Play random book' feature)
+An example book in S3 looks like this
+
+````json
+We finally persist all books in S3 where a book JSON looks like this https://gist.github.com/ranjitiyer/c1054835adf15cf5e05ae3d20c02c70b
+
+````json
+{
+  "id": 56,
+  "title": "Secret Garden",
+  "description": "Mary Lennox is a spoiled, middle-class, self-centred child who has been recently orphaned. She is accepted into the quiet and remote country house of an uncle, who has almost completely withdrawn into himself after the death of his wife. Mary gradually becomes drawn into the hidden side of the house: why does she hear the crying of a unseen child? Why is there an overgrown, walled garden, its door long locked? (Summary by Peter)",
+  "num_sections": 27,
+  "sections": {
+    "1": {
+      "number": 1,
+      "name": "01 - There Is No One Left",
+      "url": "https://ia600204.us.archive.org/15/items/secret_garden_version2_librivox/secretgarden_01_burnett_64kb.mp3"
+    },
+     . . 
+    "28": {
+      "number": 28,
+      "name": "28 - In The Garden, Part 2",
+      "url": "https://ia600204.us.archive.org/15/items/secret_garden_version2_librivox/secretgarden_27b_burnett_64kb.mp3"
+    }
+  },
+  "authors": [
+    "Frances Hodgson Burnett"
+  ],
+  "genres": [
+    "Children's Fiction"
+  ],
+  "totaltime": "9:08:25"
+}
+````
+
+This allows us to query books using SQL. In the example below, we obtain a random book to play (to possibly support 'Play random book' feature)
 
 ````python
 r = s3.select_object_content(Bucket=BUCKET,
@@ -166,6 +184,13 @@ r = s3.select_object_content(Bucket=BUCKET,
             InputSerialization = {'JSON': {"Type": "LINES"}},
             OutputSerialization = {'JSON': {"RecordDelimiter": "|"}},
     )
+````
+
+We can now easily search by authors (first and last name), genres
+
+````SQL
+select title from books where title like %keyword%
+select title from books where description like %keyword%
 ````
 
 # Voice interaction
