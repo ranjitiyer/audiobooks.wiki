@@ -30,7 +30,7 @@ Review of public APIs:
 In order to make a good design choice, it is important to discuss examples of how users might search for books on Free Books. (The examples assume that the skill has already been launched via the voice command __'Alexa, launch Free Books'__
 
 * Find a book by author <first/last name>
-* Find a <genre> book
+* Find a book by genre
 * Find a book by title <full title|key words>
 * Play a book (a random book)
 
@@ -52,14 +52,13 @@ https://librivox.org/api/feed/authors?format=json
 {"authors":[{"id":"13487","first_name":"Richard","last_name":" Mayde","dob":"0","dod":"0"},
 ````
 
-* Find a <genre> book
+* Find a book by genre
 
-I could not find a public API to support this search.
+I did not find a public API to search books by genre
 
 * Find a book by title 
 
 Archive support tile search but the results include non-librivox items as well, so additional querying is required to filter in a valid book. For example, searching for the book 'Art of War' returned at least 4 books with the following ids.
-
 
 ````javascript
 https://archive.org/advancedsearch.php?q=title%3A%22art+of+war%22&fl%5B%5D=identifier&sort%5B%5D=&sort%5B%5D=&sort%5B%5D=&rows=50&page=1&output=json
@@ -85,17 +84,89 @@ https://librivox.org/api/feed/audiobooks?id=47
 http://arhive.org/metadata/artofwar_1402_librivox
 ```` 
 
-In general I felt that a lack of adequate documentation, no published latency SLA and functional incompleteness makes it hard to rely on the public APIs for a production Skill. [I'm happy to be proven wrong here]. 
-
-Due to these reasons, I decided to run a batch job to collate metadata about every book in Librivox using a combination of APIs from Librivox and Archive and persist them in a structure optimal for querying from the Skill.
+In general, I felt that a lack of adequate documentation, no published latency SLA and functional incompleteness makes it hard to rely on the public APIs for a production Skill. [I'm happy to be proven wrong here]. Due to these reasons, I decided to run a batch job to collect metadata about every book in Librivox using a combination of APIs from Librivox and Archive and persisting them in AWS S3. I then plan to use S3 Select (SQL on S3 objects) to query the books
 
 ### Implementation
 
-* Run a python script that
-  * Get a batch of books from Librivox
-  * For each book
-    * 
+The script is implemented in Python.
 
+Get book meta-data from Librivox
+
+````python
+def get_books(limit, offset):
+	url="https://librivox.org/api/feed/audiobooks?limit={}&offset={}&extended=true" \
+		.format(limit, offset)
+	response=requests.get(url)
+````
+
+Get an internet archive id for a book
+
+````python
+def find_ia_id_from_title(title):
+	_params={'q' : title,'fl[]': 'identifier','page': 1,'output': 'json'}
+	url='https://archive.org/advancedsearch.php'
+	response=requests.get(url, params=_params)
+	_json = json.loads(response.content)
+	docs=_json['response']['docs']
+	lib_docs=list(filter(is_librivox, docs))
+	if len(lib_docs) > 0:
+		# Testing all potential librivox ids until a valid one is found 
+		for doc in lib_docs:
+			if is_id_valid(doc['identifier']):
+				return doc['identifier']
+	return None
+````
+
+Get Section Mp3 metadata
+
+````python
+def get_sections(ia_id):
+	# get file server base path
+	path = get_ia_file_server_base_path(ia_id)
+
+	# find section mp3 names
+	sections={}
+	url="http://archive.org/metadata/{}/files".format(ia_id)
+	response=requests.get(url)
+````
+
+Books have the following JSON structure
+
+````python
+book_json = {
+	'id': int(book.id),
+	'title': str(book.title.text),
+	'description': TAG_RE.sub('', str(book.description.text)),
+	'num_sections': int(book.num_sections),
+	'sections': sections,
+	'authors': authors,
+	'genres': genres,
+	'totaltime': str(book.totaltime)
+}
+````
+
+We finally persist all books in S3
+
+````python
+BUCKET='librivox-audiobooks-db'
+KEY='books.json'
+
+s3=boto3.resource('s3',aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
+	aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'))
+response=s3.Bucket(self.BUCKET).upload_file('books.json', self.KEY)
+````
+
+This allows us to query books in S3 using SQL. In the example below, we obtain a random book to play (to possibly support 'Play random book' feature)
+
+````python
+r = s3.select_object_content(Bucket=BUCKET,
+            Key=KEY,
+            ExpressionType='SQL',
+            Expression="select * from s3object limit 1",
+            InputSerialization = {'JSON': {"Type": "LINES"}},
+            OutputSerialization = {'JSON': {"RecordDelimiter": "|"}},
+    )
+````
 
 # Voice interaction
 
