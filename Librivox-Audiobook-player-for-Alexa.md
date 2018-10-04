@@ -23,7 +23,7 @@ Some of the core functions of this skill would be to:
 
 ## Books Search
 
-Search features of the skill can either be implemented using a combination of Librivox/Archive public APIs or by building a books database that is private to the skill to support advanced search and low latency search responses.
+The search features of the skill can either be implemented with a combination of Librivox/Archive public APIs or by building a-priori, a private books database local to the skill (with a mechanism to keep it current) to support advanced searches and low latency responses.
 
 Review of public APIs:
 
@@ -34,15 +34,23 @@ In order to make a good design choice, it is important to discuss examples of ho
 * Find a book by title <full title|key words>
 * Play a book (a random book)
 
-Most broad search queries will return a multi-record result set that the user must be allowed to page through and select the book they want to play. I'm proposing that having a private copy of the entire Librivox books database in a custom format tuned to support fast and rich queries is the optimal choice. I first start by stating some reasons as to why the existing Librivox and Archive public APIs for book searches isn't optimal.
+Most exploratory search queries will return a multi-record result set that the user must be allowed to page through and select the book they want to play. I'm proposing that creating a private copy of the entire Librivox books database tuned to support fast and rich queries is the optimal design choice. I first start by stating some reasons as to why the existing Librivox and Archive public APIs for book searches isn't optimal. Let's work through the above examples and understand the challenges in using the public APIs.
 
 * Find a book by author <first/last name>
 
-Search librivox by author last name. This API doesn't seem to support first_name searches and in a test query with a valid last name, I got no responses back. It's unclear to if this API is functionally complete and adequately tested.
+This could be achieved by searching librivox by the author's last name. This API doesn't seem to support first_name searches and in a test query with a valid last name, I got no responses back. It's unclear to if the API is functionally complete and adequately tested.
 
-````
+````javascript
 https://librivox.org/api/feed/authors?last_name=Mayde&format=json
 {"authors":[]}
+````
+
+To prove this author exists, I previously ran a query to get back all the authors in Librivox
+
+````javascript
+https://librivox.org/api/feed/authors?format=json
+
+{"authors":[{"id":"13487","first_name":"Richard","last_name":" Mayde","dob":"0","dod":"0"},
 ````
 
 The second query 
