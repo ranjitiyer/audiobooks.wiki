@@ -7,19 +7,19 @@ This skill, let's call it 'Free Books', should at a minimum strive to provide fe
 # Design Considerations
 Some of the core functions of this skill would be to:
 * Search for a book
-** By name
-** By author
-** By genre
-** By recency
+ * By name
+ * By author
+ * By genre
+ * By recency
 * Page through search results
 * Play a book
-** Play
-** Pause
-** Resume
-** Stop
+ * Play
+ * Pause
+ * Resume
+ * Stop
 * Manage user state
-** Persist information like book, chapter, current offset inside a chapter to support pause and resume.
-** Support resume playing in a new session (Alexa 'Launch FreeBooks', 'Continue playing')
+ * Persist information like book, chapter, current offset inside a chapter to support pause and resume.
+ * Support resume playing in a new session (Alexa 'Launch FreeBooks', 'Continue playing')
 
 ## Books Search
 
@@ -49,92 +49,50 @@ To prove this author exists, I previously ran a query to get back all the author
 
 ````javascript
 https://librivox.org/api/feed/authors?format=json
-
 {"authors":[{"id":"13487","first_name":"Richard","last_name":" Mayde","dob":"0","dod":"0"},
 ````
 
-The second query 
+* Find a <genre> book
 
-1. Librivox ID search
+I could not find a public API to support this search.
 
+* Find a book by title 
 
-
-````
-
-````
-
-**Limitations**
-* Must know the id of a book
-* Section mp3 links are either unavailable or broken in many results
+Archive support tile search but the results include non-librivox items as well, so additional querying is required to filter in a valid book. For example, searching for the book 'Art of War' returned at least 4 books with the following ids.
 
 
-2. Librivox authors search
+````javascript
+https://archive.org/advancedsearch.php?q=title%3A%22art+of+war%22&fl%5B%5D=identifier&sort%5B%5D=&sort%5B%5D=&sort%5B%5D=&rows=50&page=1&output=json
+{"responseHeader":{"status":0,"QTime":90,"params":{"query":"title:\"art of war\"","qin":"title:\"art of war\"","fields":"identifier","wt":"json","rows":"50","start":0}},"response":{"numFound":280,"start":0,"docs":[{"identifier":"artofwar00sunt"},{"identifier":"cd_the-art-Havoc_legionnaire"},{"identifier":"winampskin_art_of_war_by_h2o"},{"identifier":"iuma-the_art_of_war"}]}}
 
-To allow searches by author (first name and last name), 
-
-**Limitations**
-Only allows exact last_name search and I got 0 response for a valid query, so not sure how well tested the API is
-
-````
-https://librivox.org/api/feed/authors?format=json
-
-{"authors":[{"id":"13487","first_name":"Richard","last_name":" Mayde","dob":"0","dod":"0"},
-````
-
-````
-https://librivox.org/api/feed/authors?last_name=Mayde&format=json
-{"authors":[]}
-````
-
-3. Full export of all books 
-
-````
-https://librivox.org/api/feed/audiobooks
-````
-
-**Unknowns**
-Paging support
-
-4. Search by title
-
-This API returns items in archive with the title being searched for. There are multiple book ids that might be valid Librivox books which might require more queries to librivox
-
-````
 artofwar_1402_librivox
 art_of_war_librivox
 artofwar3_pc_librivox
 art_war_ps_librivox
 ````
 
-Response abridged 
+In addition to these I've experimented with a few other APIs
+* Export all books
+````javascript
+https://librivox.org/api/feed/audiobooks
 ````
-https://archive.org/advancedsearch.php?q=title%3A%22art+of+war%22&fl%5B%5D=identifier&sort%5B%5D=&sort%5B%5D=&sort%5B%5D=&rows=50&page=1&output=json
+* Get book metadata from Librivox
+````javascript
+https://librivox.org/api/feed/audiobooks?id=47
+```` 
+* Get book metadata from Archive 
+````javascript
+http://arhive.org/metadata/artofwar_1402_librivox
+```` 
 
-{"responseHeader":{"status":0,"QTime":90,"params":{"query":"title:\"art of war\"","qin":"title:\"art of war\"","fields":"identifier","wt":"json","rows":"50","start":0}},"response":{"numFound":280,"start":0,"docs":[{"identifier":"artofwar00sunt"},{"identifier":"cd_the-art-Havoc_legionnaire"},{"identifier":"winampskin_art_of_war_by_h2o"},{"identifier":"iuma-the_art_of_war"}]}}
-````
+In general here are my observations with the available public APIs:
+1. Lack of adequate documentation. 
+2. Librivox seems to have good metadata but many books lack section mp3 information if have broken links. 
+3. I didn't find a public bulk data export API that contains all the fields I needed to support search features in the Skill.
 
-**Limitation**
-* Can't search by genre, author first and last name since those are Librivox concepts?
-* 
-
-
-I opted to build a complete database to support search functions inside the skill for a few reasons: 
-0. Lack of easy to find and understand API documentation. 
-1. Archive's metadata API is rich but needs an identifier
-2. I didn't find API to limit Archive searches to only Librivox artifacts
-3. Although Librivox 
-2. I didn't find a public bulk data export API.
-3. The [metadata](http://blog.archive.org/2013/07/04/metadata-api/#read) API requires an identifier 
-4. Many of the API examples I came across seems to be geared for UX based client application development and contained material 
-5. 
+Due to these reasons, I decided to run a batch job to collate metadata about every book in Librivox using a combination of APIs from Librivox and Archive and persist in a structure optimal for querying from the Skill.
 
 
-
-In order to support very fast book search across arbitrary dimensions, it might be imperative to have all the books available in either a relational or NoSQL database that the Skill can query. Ideally we would just query the books database backing Librivox applications, but I have found working their APIs to be quite challenging and found their documentation lacking. It also appears to be that the more authoritative metadata about Librivox books and the section mp3 files themselves are hosted on archive.org. With my limited experience with both APIs, I ended up having to use a combination of API calls against both services to build up a database that I felt had the optimal representation of books suited for the Skill.
-
-With these assumptions, I proceeded to write a script that builds the database and stores it in S3 with the intention of using Amazon's S3 Select (SQL over S3 files) as the database for the Skill
-
-If anyone in the community has
 
 # Voice interaction
 
