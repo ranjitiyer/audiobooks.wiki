@@ -85,13 +85,16 @@ https://librivox.org/api/feed/audiobooks?id=47
 http://arhive.org/metadata/artofwar_1402_librivox
 ```` 
 
-In general here are my observations with the available public APIs:
-1. Lack of adequate documentation. 
-2. Librivox seems to have good metadata but many books lack section mp3 information if have broken links. 
-3. I didn't find a public bulk data export API that contains all the fields I needed to support search features in the Skill.
+In general I felt that a lack of adequate documentation, no published latency SLA and functional incompleteness makes it hard to rely on the public APIs for a production Skill. [I'm happy to be proven wrong here]. 
 
-Due to these reasons, I decided to run a batch job to collate metadata about every book in Librivox using a combination of APIs from Librivox and Archive and persist in a structure optimal for querying from the Skill.
+Due to these reasons, I decided to run a batch job to collate metadata about every book in Librivox using a combination of APIs from Librivox and Archive and persist them in a structure optimal for querying from the Skill.
 
+### Implementation
+
+* Run a python script that
+  * Get a batch of books from Librivox
+  * For each book
+    * 
 
 
 # Voice interaction
