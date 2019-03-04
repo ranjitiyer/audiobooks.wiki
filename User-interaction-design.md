@@ -1,6 +1,6 @@
 # Features
 
-## Search by title
+## Play a title
 * Intent: PlayTitleIntent
 * Slots: title
 
